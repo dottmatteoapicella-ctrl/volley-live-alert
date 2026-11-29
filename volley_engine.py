@@ -3,6 +3,7 @@ from volley_odds import favorite_for
 from volley_strategy import signals
 from volley_tracking import register,settle,statistics
 from volley_telegram import alert_text
+from volley_coverage import label
 
 def process(state,row,records,best_of,telegram,persist,allow_alerts=True):
     parsed=decode(row,best_of)
@@ -32,8 +33,9 @@ def process(state,row,records,best_of,telegram,persist,allow_alerts=True):
         key=register(state,match_id,strategy,number,idx,teams,favorite["odds"][idx])
         if key is None:
             continue
-        persist()
         r=state["alerts"][key]
+        r["league"]=label(row)[0]
+        persist()
         r["message_id"]=telegram.send(alert_text(r))
         persist()
     return True
