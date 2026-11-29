@@ -31,6 +31,7 @@ def alert_text(record):
             "volley4":"Favorita recupera 1-1: vincente partita"}
     lines=["🏐 "+strategy.upper()+" | SPERIMENTALE",teams[0]+" - "+teams[1],
            "Favorita: "+favorite,labels[strategy]]
+    lines.insert(2,"Campionato: "+(record.get("league") or "N/D"))
     if strategy=="volley3":
         lines.append("Set: "+str(record["set_number"]))
     lines.append("Quota pre-match: "+str(record["prematch"]))
