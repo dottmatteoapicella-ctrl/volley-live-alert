@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from volley_feed import decode
 from volley_odds import favorite_for
 from volley_strategy import signals
@@ -41,7 +43,8 @@ def process(state,row,records,best_of,telegram,persist,allow_alerts=True,channel
         if channel is not None and type(r["message_id"]) is int and r["message_id"] > 0:
             message_id = channel.send(alert_text(r))
             if type(message_id) is int and message_id > 0:
-                r.update(channel_chat_id=channel.chat, channel_message_id=message_id)
+                r.update(channel_chat_id=channel.chat, channel_message_id=message_id,
+                         channel_sent_at=datetime.now(timezone.utc).isoformat())
                 persist()
                 print("Invio canale Telegram volley confermato")
             else:
