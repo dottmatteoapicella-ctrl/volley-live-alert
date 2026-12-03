@@ -3,7 +3,7 @@ from datetime import datetime,timezone
 from zoneinfo import ZoneInfo
 from volley_state import load,save
 from volley_odds import prematch_diagnostic,stamp,favorite_diagnostic,shadow_matching_reason
-from volley_engine import process
+from volley_engine import process,update_channel_results
 from volley_tracking import statistics
 from volley_moviodds import adapt,reserve
 import volley_coverage,volley_health
@@ -28,6 +28,8 @@ def main():
     def persist(): save("volley.enc",token,state)
     budget=state.setdefault("moviodds_budget",{})
     tg=Telegram(token,os.environ["TELEGRAM_CHAT_ID"])
+    channel_id = os.getenv("TELEGRAM_CHANNEL_ID", "").strip()
+    channel = Telegram(token, channel_id) if channel_id and channel_id != os.environ["TELEGRAM_CHAT_ID"].strip() else None
     def request(kind,slot,path):
         key="moviodds_"+kind+"_slot"
         if state.get(key)==slot:
@@ -94,13 +96,14 @@ def main():
                     shadow[sr]=shadow.get(sr,0)+1
                 volley_health.observe(state,row,records,best,now)
                 volley_coverage.observe(state,row,records,best,now)
-                accepted+=bool(process(state,row,records,best,tg,persist))
+                accepted+=bool(process(state,row,records,best,tg,persist,channel=channel))
                 volley_coverage.observe(state,row,records,best,now)
             print("VOLLEY_PREMATCH_REJECTIONS",json.dumps(rejected,sort_keys=True))
             print("VOLLEY_CYCLE_REPORT",json.dumps(counts,sort_keys=True))
             print("VOLLEY_MATCHING_REPORT",json.dumps(diagnostics,sort_keys=True))
             print("VOLLEY_SHADOW_MATCHING",json.dumps(shadow,sort_keys=True))
             print("MoviOdds rows",len(rows),"decoded",accepted,"cached odds",len(state["odds"]))
+    update_channel_results(state,channel,persist)
     volley_health.daily(state,now,local,tg,persist)
     volley_coverage.report(state,now)
     persist()
