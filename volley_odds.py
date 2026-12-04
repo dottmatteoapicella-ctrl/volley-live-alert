@@ -14,6 +14,40 @@ def stamp(value):
     except (ValueError,TypeError,AttributeError):
         return None
 
+def live_winner(match, now):
+    """Return one open two-way match winner market from the live score row."""
+    quotes, groups = match.get("quotes"), match.get("group_status")
+    keys = [name_key(match.get(k)) for k in ("home", "away")]
+    if not isinstance(quotes, list) or not isinstance(groups, dict) or not all(keys) or keys[0] == keys[1]:
+        return None
+    prices, invalid = {}, set()
+    for q in quotes:
+        if (not isinstance(q, dict) or q.get("phase") != "inplay" or q.get("period")
+                or "|" in str(q.get("market_key") or "") or q.get("n2")
+                or str(q.get("group_name") or "").strip().lower() not in ("winner", "match winner", "to win match")):
+            continue
+        group_id = str(q.get("group_id") or "")
+        market = groups.get(group_id)
+        polled = stamp(market.get("polled_at")) if isinstance(market, dict) else None
+        if not polled or market.get("stale") is True or not 0 <= (now-polled).total_seconds() <= 90:
+            continue
+        side = name_key(q.get("side") or q.get("label"))
+        price = q.get("odds_dec")
+        key = (group_id, str(q.get("market_id") or ""))
+        market_prices = prices.setdefault(key, {})
+        if (side not in keys or side in market_prices or q.get("suspended", False) is not False
+                or q.get("active", True) is not True
+                or type(price) not in (int, float) or not math.isfinite(price) or price <= 1):
+            invalid.add(key)
+            continue
+        market_prices[side] = price
+    valid = [(key, market) for key, market in prices.items() if key not in invalid and len(market) == 2]
+    if len(valid) != 1:
+        return None
+    (group_id, _), market = valid[0]
+    return {"prices": [market[k] for k in keys], "provider": "MoviOdds", "group_id": group_id,
+            "polled_at": stamp(groups[group_id]["polled_at"]).isoformat(), "score": match["score"]}
+
 def prematch_diagnostic(match,now):
     if match.get("in_play") is not False or match.get("stale") not in (None,False):
         return None,"not_prematch_or_stale"

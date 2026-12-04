@@ -1,5 +1,5 @@
 import re
-from volley_odds import stamp
+from volley_odds import live_winner, stamp
 from volley_strategy import set_winner
 
 def adapt(m,now,final=False):
@@ -39,6 +39,8 @@ def adapt(m,now,final=False):
     row={"id":"moviodds:"+str(mid),"home":{"name":names[0]},"away":{"name":names[1]},"league":m.get("league"),"startTime":m.get("kickoff_utc"),"stale":False,"awarded":False,"status":{"type":"finished" if final else "inprogress","period":"period"+str(len(completed)+1)}}
     for side,k in enumerate(("homeScore","awayScore")):
         row[k]={"current":completed.count(side),"periods":{f"period{i+1}":p[side] for i,p in enumerate(pairs)}}
+    if not final:
+        row["live_winner"] = live_winner(m, now)
     return row,fmt
 
 def reserve(b,now,kind):

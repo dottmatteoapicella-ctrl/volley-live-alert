@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 
 from volley_feed import decode
-from volley_odds import favorite_for
+from volley_odds import favorite_for, stamp
 from volley_strategy import signals
 from volley_tracking import register,settle,statistics
 from volley_telegram import alert_text
@@ -37,6 +37,18 @@ def process(state,row,records,best_of,telegram,persist,allow_alerts=True,channel
             continue
         r=state["alerts"][key]
         r["league"]=label(row)[0]
+        observed_at = datetime.now(timezone.utc)
+        r["created_at"] = observed_at.isoformat()
+        if strategy in ("volley2", "volley4"):
+            market = row.get("live_winner")
+            r["signal_live_quote"] = None
+            if market and 0 <= (observed_at-stamp(market["polled_at"])).total_seconds() <= 90:
+                side = 1-idx if strategy == "volley2" else idx
+                r["signal_live_quote"] = {
+                    "odds": market["prices"][side], "provider": market["provider"],
+                    "group_id": market["group_id"], "score": market["score"],
+                    "polled_at": market["polled_at"], "observed_at": observed_at.isoformat(), "side": side,
+                }
         persist()
         r["message_id"]=telegram.send(alert_text(r))
         persist()

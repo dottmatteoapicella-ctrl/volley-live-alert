@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from volley_state import load,save
 from volley_odds import prematch_diagnostic,stamp,favorite_diagnostic,shadow_matching_reason
 from volley_engine import process,update_channel_results
-from volley_tracking import statistics
+from volley_tracking import quote_statistics, statistics
 from volley_moviodds import adapt,reserve
 import volley_coverage,volley_health
 from volley_telegram import Telegram
@@ -57,6 +57,7 @@ def main():
                 if a: process(state,a[0],[],a[1],tg,persist,False)
     if 8<=local.hour<23:
         data=request("live",now.strftime("%Y-%m-%dT%H:")+str(now.minute//30),"/odds?sport=volleyball&stats=1")
+        observed_at = datetime.now(timezone.utc)
         rows=data.get("matches",[]) if isinstance(data,dict) else []
         print("VOLLEY_RESPONSE", "no_payload" if data is None else "matches_list" if isinstance(data,dict) and isinstance(data.get("matches"),list) else "unexpected_schema")
         if isinstance(rows,list):
@@ -83,7 +84,7 @@ def main():
             for m in rows:
                 is_live=isinstance(m,dict) and m.get("in_play") is True
                 if is_live: counts["live_seen"]+=1
-                a=adapt(m,now)
+                a=adapt(m,observed_at)
                 if not a:
                     if is_live: counts["live_rejected"]+=1
                     continue
@@ -109,4 +110,7 @@ def main():
     persist()
     print("MoviOdds budget",json.dumps(budget))
     print("Statistics",json.dumps(statistics(state)))
+    print("VOLLEY_LIVE_ODDS",json.dumps(quote_statistics(
+        [r for r in state.get("alerts", {}).values() if r.get("message_id")]
+    )))
 if __name__=="__main__": main()
