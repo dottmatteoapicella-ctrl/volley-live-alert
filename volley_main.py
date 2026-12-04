@@ -9,6 +9,20 @@ from volley_moviodds import adapt,reserve
 import volley_coverage,volley_health
 from volley_telegram import Telegram
 
+def open_moviodds(opener, request, kind, timeout=25):
+    """Record the HTTP outcome without logging request URLs or headers."""
+    status = "transport"
+    try:
+        response = opener.open(request, timeout=timeout)
+        status = response.status
+        return response
+    except urllib.error.HTTPError as error:
+        status = error.code
+        raise
+    finally:
+        print("MOVIODDS_USAGE", datetime.now(timezone.utc).isoformat(), kind, status, flush=True)
+
+
 def moviodds_headers():
     return {"X-API-Key":os.environ["MOVIODDS_API_KEY"].strip(),"Accept":"application/json"}
 
@@ -16,7 +30,8 @@ def get(path):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self,*args,**kwargs): return None
     req=urllib.request.Request("https://moviodds.com"+path,headers=moviodds_headers())
-    with urllib.request.build_opener(NoRedirect()).open(req,timeout=25) as res:
+    kind = path.partition("?")[0].strip("/")
+    with open_moviodds(urllib.request.build_opener(NoRedirect()), req, kind) as res:
         print("MoviOdds HTTP",res.status)
         return json.load(res)
 
