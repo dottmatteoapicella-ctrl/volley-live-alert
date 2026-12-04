@@ -35,7 +35,14 @@ def alert_text(record):
     if strategy=="volley3":
         lines.append("Set: "+str(record["set_number"]))
     lines.append("Quota pre-match: "+str(record["prematch"]))
-    lines.append("Quota live: "+str(record["live_odds"]) if record.get("live_odds") is not None else "Quota live: non disponibile")
+    if "signal_live_quote" in record:
+        quote = record["signal_live_quote"]
+        label = "Quota live V2 inversa (sfavorita)" if strategy == "volley2" else "Quota live favorita"
+        lines.append(f"{label} (bet365): {quote['odds']:.2f}" if quote else f"{label}: non disponibile")
+    else:
+        lines.append("Quota live: "+str(record["live_odds"]) if record.get("live_odds") is not None else "Quota live: non disponibile")
     if record.get("result") is not None:
         lines.append("✅ Esito positivo" if record["result"] else "❌ Esito negativo")
+        if strategy == "volley2" and "signal_live_quote" in record:
+            lines.append("❌ Esito V2 inversa" if record["result"] else "✅ Esito V2 inversa")
     return "\n".join(lines)
